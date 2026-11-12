@@ -51,10 +51,13 @@ function Cursor({ x, y, tapping }: { x: number; y: number; tapping: boolean }) {
 function WindowFrame({
   chrome,
   label,
+  url = 'claude.ai',
   children,
 }: {
   chrome: 'browser' | 'app';
   label: string;
+  /** What the address bar shows in browser chrome. */
+  url?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -67,16 +70,13 @@ function WindowFrame({
         {chrome === 'browser' ? (
           <div className="ml-3 flex-1">
             <div className="max-w-[220px] rounded-md bg-cz-bg px-3 py-1 font-mono text-[10px] text-cz-text-muted">
-              claude.ai
+              {url}
             </div>
           </div>
         ) : (
           <div className="ml-3 flex-1 text-center font-mono text-[10px] text-cz-text-muted">
             {label}
           </div>
-        )}
-        {chrome === 'browser' && (
-          <div className="font-mono text-[10px] text-cz-text-muted">{label}</div>
         )}
       </div>
       <div className="relative aspect-[16/10] w-full">{children}</div>
@@ -104,7 +104,7 @@ function Ring({
 function DownloadScene({ postTitle, button }: { postTitle: string; button: string }) {
   const phase = usePhases(3, 1500); // 0 approach, 1 tap, 2 file lands
   return (
-    <WindowFrame chrome="browser" label="cozora.substack.com">
+    <WindowFrame chrome="browser" label="Cozora" url="cozora.substack.com">
       <div className="absolute inset-0 flex flex-col gap-3 p-5">
         <div className="mx-auto flex items-center gap-2">
           <div className="h-5 w-5 rounded-full bg-gradient-to-br from-cz-teal to-cz-coral" />
@@ -438,7 +438,7 @@ function ChatScene({
 function CopyPromptScene({ postTitle, button }: { postTitle: string; button: string }) {
   const phase = usePhases(3, 1500); // 0 approach, 1 tap copy, 2 copied
   return (
-    <WindowFrame chrome="browser" label="cozora.substack.com">
+    <WindowFrame chrome="browser" label="Cozora" url="cozora.substack.com">
       <div className="absolute inset-0 flex flex-col gap-2.5 p-5">
         <div className="mx-auto flex items-center gap-2">
           <div className="h-5 w-5 rounded-full bg-gradient-to-br from-cz-teal to-cz-coral" />
@@ -449,13 +449,19 @@ function CopyPromptScene({ postTitle, button }: { postTitle: string; button: str
         </div>
         {/* prompt code block */}
         <div className="relative mt-1 rounded-lg border border-cz-border bg-cz-bg-card p-3">
-          <div className="space-y-1.5">
+          <div className={`space-y-1.5 rounded transition-colors duration-500 ${!button && phase >= 1 ? 'bg-cz-accent/15 ring-4 ring-cz-accent/15' : ''}`}>
             <div className="h-1.5 w-full rounded bg-cz-teal/30" />
             <div className="h-1.5 w-11/12 rounded bg-cz-border" />
             <div className="h-1.5 w-4/5 rounded bg-cz-border/70" />
             <div className="h-1.5 w-full rounded bg-cz-border/60" />
             <div className="h-1.5 w-2/3 rounded bg-cz-border/50" />
           </div>
+          {!button && phase === 2 && (
+            <div className="cz-check-pop absolute -bottom-3 right-2 rounded-md bg-cz-teal px-2.5 py-1 font-display text-[10px] font-semibold text-cz-bg">
+              ✓ Copied
+            </div>
+          )}
+          {button && (
           <div className="absolute -top-2 right-2">
             <Ring active={phase === 1}>
               <div
@@ -479,9 +485,10 @@ function CopyPromptScene({ postTitle, button }: { postTitle: string; button: str
               </div>
             </Ring>
           </div>
+          )}
         </div>
       </div>
-      <Cursor x={phase >= 1 ? 78 : 60} y={phase >= 1 ? 40 : 60} tapping={phase === 1} />
+      <Cursor x={phase >= 1 ? 78 : 20} y={phase >= 1 ? 72 : 44} tapping={phase === 1} />
     </WindowFrame>
   );
 }

@@ -60,6 +60,15 @@ export default function WelcomePop() {
       /* storage blocked: still show it once for this page view */
     }
     if (seen) return;
+    // Don't greet someone who arrived on a specific journey or already has progress:
+    // they know where they're going, and the pop-up would cover it.
+    if (window.location.hash.startsWith('#journey')) return;
+    try {
+      const raw = window.localStorage.getItem('cz-journeys-v2');
+      if (raw && Object.values(JSON.parse(raw) as Record<string, string[]>).some((v) => Array.isArray(v) && v.length > 0)) return;
+    } catch {
+      /* ignore */
+    }
     const t = window.setTimeout(() => setOpen(true), 700);
     return () => window.clearTimeout(t);
   }, []);

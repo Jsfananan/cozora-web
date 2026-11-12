@@ -8,6 +8,7 @@ import {
   DELIVERY_META,
   type Surface,
   type Delivery,
+  type NamedSkill,
 } from '@/lib/installSteps';
 
 type Stage = 'surface' | 'delivery' | 'steps' | 'done';
@@ -85,7 +86,19 @@ function ScreenshotReveal({ src }: { src: string }) {
   );
 }
 
-export default function InstallGuide({ embedded = false, onClose }: { embedded?: boolean; onClose?: () => void } = {}) {
+export default function InstallGuide({
+  embedded = false,
+  onClose,
+  skill,
+  onFinish,
+}: {
+  embedded?: boolean;
+  onClose?: () => void;
+  /** Opened from a journey step: install this one skill, skip the "how did it arrive" question. */
+  skill?: NamedSkill;
+  /** Called from the finish screen when opened from a journey. */
+  onFinish?: () => void;
+} = {}) {
   // Inside the pop-up there's no site navbar above us, so the top padding shrinks.
   const top = embedded ? 'pt-8' : null;
   const [stage, setStage] = useState<Stage>('surface');
@@ -93,7 +106,7 @@ export default function InstallGuide({ embedded = false, onClose }: { embedded?:
   const [delivery, setDelivery] = useState<Delivery>('prompt');
   const [stepIndex, setStepIndex] = useState(0);
 
-  const steps = useMemo(() => buildSteps(surface, delivery), [surface, delivery]);
+  const steps = useMemo(() => buildSteps(surface, delivery, skill), [surface, delivery, skill]);
   const total = steps.length;
 
   // Restore progress
@@ -107,8 +120,17 @@ export default function InstallGuide({ embedded = false, onClose }: { embedded?:
       const validD = d === 'file' || d === 'prompt';
       if (validS) setSurface(s);
       if (validD) setDelivery(d);
-      if (done) {
-        setStage('done');
+      if (skill) {
+        // From a journey: the skill is named and it's a prompt to paste, so start on step 1.
+        setDelivery('prompt');
+        setStepIndex(0);
+        setStage('steps');
+      } else if (done && validS && validD) {
+        // Finished before: a second visit is a new skill, so start again at step 1.
+        localStorage.setItem(LS_DONE, '0');
+        localStorage.setItem(LS_STEP, '0');
+        setStepIndex(0);
+        setStage('steps');
       } else if (validS && validD && Number.isFinite(i)) {
         setStepIndex(Math.max(0, Math.min(i, buildSteps(s, d).length - 1)));
         setStage('steps');
@@ -118,6 +140,7 @@ export default function InstallGuide({ embedded = false, onClose }: { embedded?:
     } catch {
       /* ignore */
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const persist = (
@@ -177,7 +200,7 @@ export default function InstallGuide({ embedded = false, onClose }: { embedded?:
       const prev = stepIndex - 1;
       setStepIndex(prev);
       persist({ step: prev });
-    } else {
+    } else if (!skill) {
       setStage('delivery');
     }
   };
@@ -205,14 +228,14 @@ export default function InstallGuide({ embedded = false, onClose }: { embedded?:
             <span className="text-cz-teal">Claude skill</span> in minutes
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-cz-text-muted">
-            A guided, click-by-click walkthrough. No jargon, no guessing — do one step,
-            check it off, and move to the next. You’ll be running your skill by the end.
+            A click-by-click walkthrough. Do one step, tick it off, move to the next.
+            You’ll be running your skill by the end.
           </p>
         </div>
 
         <div className="animate-fade-up delay-200 mt-12">
           <p className="mb-4 text-center font-display text-sm font-semibold text-cz-text-muted">
-            First — where do you use Claude?
+            First, where do you use Claude?
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             {(['web', 'desktop'] as Surface[]).map((s) => {
@@ -236,7 +259,7 @@ export default function InstallGuide({ embedded = false, onClose }: { embedded?:
             })}
           </div>
           <p className="mt-6 text-center text-sm text-cz-text-muted">
-            Not sure? Pick either — the steps are nearly identical.
+            Not sure? Pick either. The steps are nearly identical.
           </p>
         </div>
       </div>
@@ -312,8 +335,9 @@ export default function InstallGuide({ embedded = false, onClose }: { embedded?:
             Your skill is live.
           </h1>
           <p className="mx-auto mt-4 max-w-lg text-lg leading-relaxed text-cz-text-muted">
-            You just did the thing most people are still only reading about. From here, every
-            new skill you add takes about a minute.
+            {skill ? `${skill.title} skill is saved in your Claude account. ` : ''}Every other Cozora
+            skill installs the same way: copy the prompt, paste it into a new chat, answer its
+            questions, save.
           </p>
         </div>
 
@@ -327,13 +351,22 @@ export default function InstallGuide({ embedded = false, onClose }: { embedded?:
           </h2>
           <p className="mx-auto mt-3 max-w-md leading-relaxed text-cz-text-muted">
             To our founding members, and to the 50+ creators who show up every week to build in
-            the open and hand you what actually works — thank you. This is a community that
+            the open and hand you what actually works: thank you. This is a community that
             learns AI together, out loud.{' '}
             <span className="text-cz-teal">You don’t learn AI alone.</span> We’re glad you’re here.
           </p>
         </div>
 
         <div className="animate-fade-up delay-300 mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+          {onFinish ? (
+            <button
+              type="button"
+              onClick={onFinish}
+              className="rounded-lg bg-cz-accent px-6 py-3 font-display font-semibold text-cz-bg transition-colors hover:bg-cz-accent-hover"
+            >
+              Back to my journey: next step →
+            </button>
+          ) : (
           <a
             href={SUBSTACK}
             target="_blank"
@@ -342,7 +375,8 @@ export default function InstallGuide({ embedded = false, onClose }: { embedded?:
           >
             Browse more skills →
           </a>
-          {embedded ? (
+          )}
+          {onFinish ? null : embedded ? (
             <button
               type="button"
               onClick={onClose}
@@ -360,12 +394,12 @@ export default function InstallGuide({ embedded = false, onClose }: { embedded?:
           )}
         </div>
 
-        <button
+        {!skill && <button
           onClick={restart}
           className="mt-8 text-sm text-cz-text-muted underline underline-offset-4 transition-colors hover:text-cz-text"
         >
           Install another skill from the top
-        </button>
+        </button>}
       </div>
     );
   }
@@ -381,18 +415,18 @@ export default function InstallGuide({ embedded = false, onClose }: { embedded?:
     <div className={`mx-auto max-w-5xl px-5 pb-24 ${top ?? 'pt-28 sm:pt-32'}`}>
       {/* progress + context */}
       <div className="mb-8">
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className={`mb-3 flex flex-wrap items-center justify-between gap-3 ${embedded ? 'pr-14' : ''}`}>
           <span className="font-mono text-xs uppercase tracking-[0.15em] text-cz-teal">
             Step {stepIndex + 1} of {total}
           </span>
           <div className="flex items-center gap-2">
-            <button
+            {!skill && <button
               onClick={() => setStage('delivery')}
               className="rounded-full border border-cz-border bg-cz-bg-card px-3 py-1 text-xs text-cz-text-muted transition-colors hover:text-cz-text"
               title="Change how your skill arrived"
             >
               {dMeta.name}
-            </button>
+            </button>}
             <button
               onClick={flipSurface}
               className="flex items-center gap-1.5 rounded-full border border-cz-border bg-cz-bg-card px-3 py-1 text-xs text-cz-text-muted transition-colors hover:text-cz-text"
@@ -403,7 +437,7 @@ export default function InstallGuide({ embedded = false, onClose }: { embedded?:
                   <SurfaceIcon kind={sMeta.icon} />
                 </span>
               </span>
-              <span className="hidden sm:inline">{surface === 'web' ? 'Web' : 'Desktop'}</span>
+              <span>{surface === 'web' ? 'Claude on the web' : 'Claude desktop app'}</span>
               <span className="text-cz-text-dim">· switch</span>
             </button>
           </div>
@@ -442,7 +476,24 @@ export default function InstallGuide({ embedded = false, onClose }: { embedded?:
             </div>
           )}
 
+          {step.link && (
+            <a
+              href={step.link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-5 inline-flex items-center gap-2 rounded-lg border-2 border-cz-accent bg-white px-5 py-2.5 font-display text-sm font-semibold text-cz-accent transition-colors hover:bg-cz-deep-teal"
+            >
+              {step.link.label} ↗
+            </a>
+          )}
+
           {step.screenshot && <ScreenshotReveal src={step.screenshot} />}
+
+          {step.help && (
+            <p className="mt-4 text-sm leading-relaxed text-cz-text-muted">
+              <span className="font-semibold text-cz-text">Stuck?</span> {step.help}
+            </p>
+          )}
 
           <div className="mt-7 flex items-center gap-4">
             <button
@@ -454,12 +505,14 @@ export default function InstallGuide({ embedded = false, onClose }: { embedded?:
               </span>
               {step.check}
             </button>
-            <button
-              onClick={back}
-              className="text-sm text-cz-text-muted transition-colors hover:text-cz-text"
-            >
-              Back
-            </button>
+            {(stepIndex > 0 || !skill) && (
+              <button
+                onClick={back}
+                className="text-sm text-cz-text-muted transition-colors hover:text-cz-text"
+              >
+                Back
+              </button>
+            )}
           </div>
         </div>
       </div>

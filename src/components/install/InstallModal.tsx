@@ -3,9 +3,18 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import InstallGuide from './InstallGuide';
+import type { NamedSkill } from '@/lib/installSteps';
 
 /** The install walkthrough in a pop-up, so people never leave the page they were on. */
-export default function InstallModal({ onClose }: { onClose: () => void }) {
+export default function InstallModal({
+  onClose,
+  skill,
+  onFinish,
+}: {
+  onClose: () => void;
+  skill?: NamedSkill;
+  onFinish?: () => void;
+}) {
   const closeRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -24,7 +33,7 @@ export default function InstallModal({ onClose }: { onClose: () => void }) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-cz-text/50 p-3 backdrop-blur-sm sm:p-8"
+      className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-cz-text/50 p-3 backdrop-blur-sm sm:p-8"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -41,7 +50,7 @@ export default function InstallModal({ onClose }: { onClose: () => void }) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
-        <InstallGuide embedded onClose={onClose} />
+        <InstallGuide embedded onClose={onClose} skill={skill} onFinish={onFinish} />
       </div>
     </div>,
     document.body,

@@ -9,6 +9,8 @@ import { initialOf } from '@/lib/initial';
 import { downloadBadge } from '@/lib/badgeImage';
 
 const STORAGE_KEY = 'cz-journeys-v2';
+const JOIN_URL = 'https://cozora.substack.com/subscribe';
+const INSTALL_SLUG = 'install-a-skill';
 
 type Progress = Record<string, string[]>; // journey id → slugs marked done
 
@@ -274,6 +276,10 @@ export default function JourneyShowcase({ journeys }: { journeys: ResolvedJourne
   const [loaded, setLoaded] = useState(false);
   const [finale, setFinale] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
+  // The Premium step the install pop-up is walking through (null = generic guide).
+  const [installFor, setInstallFor] = useState<JourneyStep | null>(null);
+  // Steps opened during this visit. "I've done this" waits until a step has been opened.
+  const [opened, setOpened] = useState<Set<string>>(() => new Set());
   const [cheer, setCheer] = useState<{ done: string; next: string | null } | null>(null);
   // After someone picks a journey, the big goal cards fold into a compact strip so the
   // journey map gets the screen. "All goals" brings the cards back.
@@ -365,6 +371,35 @@ export default function JourneyShowcase({ journeys }: { journeys: ResolvedJourne
 
   if (!journey) return null;
 
+  /** First Premium step at or after i: the skill the install guide names. */
+  function premiumFrom(i: number): JourneyStep | null {
+    return journey.steps.slice(i).find((s) => !isFree(s)) ?? null;
+  }
+
+  function openInstall(forStep: JourneyStep | null) {
+    setInstallFor(forStep);
+    setInstallOpen(true);
+  }
+
+  // Finishing the guide counts in the journey: the install step and the skill it walked
+  // through are both done, and the journey moves on to the next open step.
+  function finishInstall() {
+    const slugs = [INSTALL_SLUG, installFor?.slug].filter((x): x is string => !!x && journey.steps.some((s) => s.slug === x));
+    setInstallOpen(false);
+    if (!slugs.length) return;
+    const nextDone = Array.from(new Set([...done, ...slugs]));
+    update(() => nextDone);
+    const target = journey.steps.findIndex((s) => !nextDone.includes(s.slug));
+    if (target === -1) {
+      setCheer(null);
+      setFinale(true);
+    } else {
+      setCheer({ done: installFor ? displayTitle(installFor.title) : 'Install a Claude Skill', next: displayTitle(journey.steps[target].title) });
+      setActive(target);
+    }
+    revealStage();
+  }
+
   const step = journey.steps[Math.min(active, n - 1)];
   const isDone = done.includes(step.slug);
   const nextJourney = journeys.length > 1 ? journeys[(sel + 1) % journeys.length] : null;
@@ -383,7 +418,10 @@ export default function JourneyShowcase({ journeys }: { journeys: ResolvedJourne
     revealStage();
   }
 
+  const canMark = isDone || opened.has(step.slug);
+
   function markDone() {
+    if (!canMark) return;
     if (isDone) {
       update((d) => d.filter((s) => s !== step.slug));
       return;
@@ -459,30 +497,73 @@ export default function JourneyShowcase({ journeys }: { journeys: ResolvedJourne
               target={isFree(step) ? undefined : '_blank'}
               rel={isFree(step) ? undefined : 'noopener noreferrer'}
               onClick={(e) => {
-                // The install guide opens in a pop-up so people stay on this page.
+                setOpened((o) => new Set(o).add(step.slug));
+                // The install guide opens in a pop-up so people stay on this page. From a
+                // journey it names the journey's first Premium skill instead of asking.
                 if (step.url === '/skills-guide' && !e.metaKey && !e.ctrlKey) {
                   e.preventDefault();
-                  setInstallOpen(true);
+                  openInstall(premiumFrom(active));
                 }
               }}
               className={`inline-flex min-h-[52px] items-center gap-2 rounded-full bg-cz-accent px-7 font-display text-base font-semibold text-white shadow-lg shadow-cz-accent/25 transition-all hover:-translate-y-0.5 hover:bg-cz-accent-hover ${FOCUS}`}
             >
-              {active === firstOpen && done.length > 0 ? `Continue at step ${active + 1}` : `Open step ${active + 1}`}
+              {active === firstOpen && done.length > 0 ? `Continue: step ${active + 1}` : `Open step ${active + 1}`}
               <Arrow className="h-5 w-5" />
             </a>
             <button
               type="button"
               onClick={markDone}
               aria-pressed={isDone}
+              aria-disabled={!canMark}
+              title={canMark ? undefined : 'Open the step first'}
               className={`inline-flex min-h-[48px] items-center gap-1.5 rounded-full border px-5 text-sm font-semibold transition-colors ${FOCUS} ${
-                isDone ? 'border-cz-teal bg-cz-deep-teal text-cz-teal' : 'border-cz-border-strong bg-white text-cz-text hover:border-cz-teal'
+                isDone
+                  ? 'border-cz-teal bg-cz-deep-teal text-cz-teal'
+                  : canMark
+                    ? 'border-cz-border-strong bg-white text-cz-text hover:border-cz-teal'
+                    : 'cursor-not-allowed border-cz-border bg-white/60 text-cz-text-muted'
               }`}
             >
               <Check className="h-3.5 w-3.5" />
-              {isDone ? 'Done' : "I've done this"}
+              {isDone ? (
+                <>
+                  Done <span className="font-normal text-cz-text-muted">· undo</span>
+                </>
+              ) : (
+                "I've done this"
+              )}
             </button>
           </div>
-          {!isFree(step) && <p className="mt-3 text-sm text-cz-text-muted">Premium skill on Substack. Members open it in full.</p>}
+          {!canMark && <p className="mt-2 text-sm text-cz-text-muted">Open the step first, then tick it off here.</p>}
+          {!isFree(step) && (
+            <div className="mt-4 rounded-2xl border border-cz-border bg-cz-bg/70 p-4 text-sm leading-relaxed text-cz-text-muted">
+              <p className="font-semibold text-cz-text">How to do this step</p>
+              <ol className="mt-2 list-decimal space-y-1 pl-5">
+                <li>Open the post and copy the whole prompt block, top to bottom.</li>
+                <li>Paste it into a new Claude chat and answer its questions.</li>
+                <li>Click Save skill. Then ask for it by name to use it.</li>
+              </ol>
+              <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpened((o) => new Set(o).add(step.slug));
+                    openInstall(step);
+                  }}
+                  className={`font-semibold text-cz-teal underline underline-offset-2 hover:text-cz-accent ${FOCUS}`}
+                >
+                  Walk me through it
+                </button>
+                <span>
+                  Post locked?{' '}
+                  <a href={JOIN_URL} target="_blank" rel="noopener noreferrer" className={`font-semibold text-cz-teal underline underline-offset-2 hover:text-cz-accent ${FOCUS}`}>
+                    Join Cozora
+                  </a>{' '}
+                  to open Premium skills.
+                </span>
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </>
@@ -544,7 +625,7 @@ export default function JourneyShowcase({ journeys }: { journeys: ResolvedJourne
           key={compact ? 'strip' : 'grid'}
           className={
             compact
-              ? 'flex min-w-0 flex-1 snap-x gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible'
+              ? 'flex min-w-0 flex-1 snap-x gap-2 overflow-x-auto px-1 py-1 pr-10 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_80%,transparent)] lg:flex-wrap lg:overflow-visible lg:pr-1 lg:[mask-image:none]'
               : 'mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4'
           }
           role="tablist"
@@ -790,7 +871,7 @@ export default function JourneyShowcase({ journeys }: { journeys: ResolvedJourne
             New to AI skills?{' '}
             <button
               type="button"
-              onClick={() => setInstallOpen(true)}
+              onClick={() => openInstall(premiumFrom(active))}
               className={`font-medium text-cz-teal underline underline-offset-2 hover:text-cz-accent ${FOCUS}`}
             >
               Here&apos;s how to install one
@@ -799,7 +880,13 @@ export default function JourneyShowcase({ journeys }: { journeys: ResolvedJourne
           </p>
         )}
       </div>
-      {installOpen && <InstallModal onClose={() => setInstallOpen(false)} />}
+      {installOpen && (
+        <InstallModal
+          onClose={() => setInstallOpen(false)}
+          skill={installFor ? { title: displayTitle(installFor.title), url: installFor.url } : undefined}
+          onFinish={finishInstall}
+        />
+      )}
     </section>
   );
 }
