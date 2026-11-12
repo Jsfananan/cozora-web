@@ -335,9 +335,10 @@ export default function InstallGuide({
             Your skill is live.
           </h1>
           <p className="mx-auto mt-4 max-w-lg text-lg leading-relaxed text-cz-text-muted">
-            {skill ? `${skill.title} skill is saved in your Claude account. ` : ''}Every other Cozora
-            skill installs the same way: copy the prompt, paste it into a new chat, answer its
-            questions, save.
+            {skill ? `${skill.title} skill is saved in your Claude account. ` : ''}
+            {delivery === 'file'
+              ? 'Every other skill file installs the same way: download the .zip, then upload it in Customize, Skills.'
+              : 'Every other Cozora skill installs the same way: copy the prompt, paste it into a new chat, answer its questions, save.'}
           </p>
         </div>
 
@@ -420,7 +421,7 @@ export default function InstallGuide({
             Step {stepIndex + 1} of {total}
           </span>
           <div className="flex items-center gap-2">
-            {!skill && <button
+            {<button
               onClick={() => setStage('delivery')}
               className="rounded-full border border-cz-border bg-cz-bg-card px-3 py-1 text-xs text-cz-text-muted transition-colors hover:text-cz-text"
               title="Change how your skill arrived"

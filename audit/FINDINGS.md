@@ -1,6 +1,6 @@
 # Cozora Learning Journeys: first-timer audit (2026-11-11)
 
-Run on branch `journeys-ux-audit` against live cozora.org (same code as `main` at `fbb05db`). The checklist was the set of problems found in the LiC Skills Course after a reader got "lost from Step 1". Screenshots in `audit/shots/`, captured with `audit/shoot.js`. Nothing has been changed in the site yet.
+Run on branch `journeys-ux-audit` against live cozora.org (same code as `main` at `fbb05db`). The checklist was the set of problems found in the LiC Skills Course after a reader got "lost from Step 1". Screenshots in `audit/shots/`, captured with `audit/shoot.js`. **Status 2026-11-12:** all 8 fixes below were built in commit 9773216 and its follow-up, checked by `audit/verify.js` (desktop + phone). Not fixed: the welcome pop-up's map still draws 3 stops for every journey (decorative).
 
 **Verdict (independent reviewer):** a first-timer can't get from the journeys picker to a working skill alone. The install guide's first step points at a post they haven't picked, and finishing the guide doesn't move the journey forward.
 
