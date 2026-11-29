@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/adminAuth';
 import { createServiceClient } from '@/lib/supabase/server';
 
 interface PurchaseRow {
@@ -21,6 +22,8 @@ function deriveSource(stripe_session_id: string): 'manual' | 'stripe_live' | 'st
 }
 
 export async function GET(request: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
   const supabase = createServiceClient();
   const { searchParams } = new URL(request.url);
   const q = searchParams.get('q')?.trim() ?? '';
@@ -56,6 +59,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
   const body = await request.json().catch(() => null) as
     | { email?: string; amount_paid?: number }
     | null;

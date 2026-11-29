@@ -22,7 +22,6 @@ function LoginForm({ onLogin }: { onLogin: () => void }) {
       });
 
       if (res.ok) {
-        sessionStorage.setItem('cz-admin-auth', '1');
         onLogin();
       } else {
         setError('Invalid credentials');
@@ -102,9 +101,10 @@ export default function AdminLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
-    const auth = sessionStorage.getItem('cz-admin-auth');
-    setAuthenticated(auth === '1');
-    setChecking(false);
+    fetch('/api/admin/login')
+      .then((res) => setAuthenticated(res.ok))
+      .catch(() => setAuthenticated(false))
+      .finally(() => setChecking(false));
   }, []);
 
   if (checking) {
@@ -169,7 +169,7 @@ export default function AdminLayout({
             <div className="p-6 border-t border-cz-border space-y-3">
               <button
                 onClick={() => {
-                  sessionStorage.removeItem('cz-admin-auth');
+                  fetch('/api/admin/login', { method: 'DELETE' });
                   setAuthenticated(false);
                 }}
                 className="block text-xs text-cz-coral hover:text-cz-coral/80 transition-colors"
